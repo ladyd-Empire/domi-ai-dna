@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Does Your AI Have A DNA?</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Luxury Serif & Clean Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome for UI Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            background: #0B0705;
+            color: white;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .title-font {
+            font-family: 'Cinzel', serif;
+        }
+
+        .node {
+            width: 110px;
+            height: 110px;
+            border-radius: 999px;
+            border: 1px solid rgba(194,159,93,0.25);
+            background: rgba(18, 11, 8, 0.6);
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .node:hover:not(.locked) {
+            transform: scale(1.05);
+            border-color: #C29F5D;
+            box-shadow: 0 0 15px rgba(194, 159, 93, 0.15);
+        }
+
+        .node.active {
+            border: 2px solid #C29F5D;
+            box-shadow: 0 0 25px rgba(194,159,93,.35);
+            transform: scale(1.08);
+            background: rgba(42, 23, 17, 0.8);
+        }
+
+        .node.locked {
+            opacity: .25;
+            cursor: not-allowed;
+            border-color: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        .node.completed {
+            border: 1px solid rgba(194, 159, 93, 0.6);
+            background: rgba(194, 159, 93, 0.05);
+        }
+
+        .center-node {
+            width: 210px;
+            height: 210px;
+            border-radius: 999px;
+            border: 2px solid #C29F5D;
+            background: #120B08;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            text-align: center;
+            padding: 25px;
+            box-shadow: 0 0 35px rgba(194, 159, 93, .2);
+        }
+
+        .sidebar {
+            background: #120B08;
+            border-left: 1px solid rgba(194,159,93,.15);
+        }
+
+        .copy-btn,
+        .next-btn {
+            background: #C29F5D;
+            color: #0B0705;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: .3s ease;
+        }
+
+        .copy-btn:hover,
+        .next-btn:hover {
+            opacity: .85;
+            transform: translateY(-1px);
+        }
+
+        .copy-btn:active,
+        .next-btn:active {
+            transform: translateY(0);
+        }
+
+        .fade-in {
+            animation: fade .35s ease forwards;
+        }
+
+        @keyframes fade {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* SVG Charging Current */
+        @keyframes charge-line {
+            0% {
+                stroke-dashoffset: 50;
+            }
+            100% {
+                stroke-dashoffset: 0;
+            }
+        }
+
+        .charging-path {
+            stroke-dasharray: 6, 4;
+            animation: charge-line 3s linear infinite;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col justify-between selection:bg-gold-500 selection:text-cocoa-950">
+
+<div class="w-full h-screen flex">
+
+    <!-- LEFT workspace container -->
+    <div id="workspace-left" class="flex-1 relative flex items-center justify-center">
+
+        <!-- Grid Pattern Background -->
+        <div class="absolute inset-0 opacity-[0.03]"
+             style="background-image:linear-gradient(to right,#C29F5D 1px,transparent_1px),linear-gradient(to bottom,#C29F5D 1px,transparent_1px); background-size:60px 60px;"></div>
+
+        <!-- SVG Vector Branch Connections -->
+        <svg class="absolute inset-0 w-full h-full pointer-events-none z-0" id="connections-svg">
+            <path id="path-node1" d="" stroke="#C29F5D" stroke-width="1.5" fill="none" opacity="0.1" />
+            <path id="path-node2" d="" stroke="#C29F5D" stroke-width="1.5" fill="none" opacity="0.1" />
+            <path id="path-node3" d="" stroke="#C29F5D" stroke-width="1.5" fill="none" opacity="0.1" />
+            <path id="path-node4" d="" stroke="#C29F5D" stroke-width="1.5" fill="none" opacity="0.1" />
+            <path id="path-node5" d="" stroke="#C29F5D" stroke-width="1.5" fill="none" opacity="0.1" />
+            <path id="path-node6" d="" stroke="#C29F5D" stroke-width="1.5" fill="none" opacity="0.1" />
+            <path id="path-node7" d="" stroke="#C29F5D" stroke-width="1.5" fill="none" opacity="0.1" />
+        </svg>
+
+        <!-- CENTER (Perfectly Centered in parent grid container) -->
+        <div class="center-node absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20">
+            <h1 class="title-font text-xl tracking-widest leading-snug">
+                DOES YOUR AI<br>HAVE A DNA?
+            </h1>
+            <p class="text-xs mt-4 text-[#C29F5D] uppercase tracking-[0.25em] font-medium px-4">
+                Or are you operating inside borrowed intelligence?
+            </p>
+        </div>
+
+        <!-- NODES (Re-structured coordinates to form a pristine ring around center) -->
+        <div id="node1" class="node absolute top-[12%] left-[12%] active">
+            THE FIRST MEETING
+        </div>
+
+        <div id="node2" class="node absolute top-[12%] right-[12%] locked">
+            THE ASSUMPTION
+        </div>
+
+        <div id="node3" class="node absolute left-[6%] top-[34%] locked">
+            THE INTRODUCTION
+        </div>
+
+        <div id="node4" class="node absolute right-[6%] top-[34%] locked">
+            THE DNA
+        </div>
+
+        <div id="node5" class="node absolute left-[12%] bottom-[18%] locked">
+            THE DIFFERENCE
+        </div>
+
+        <div id="node6" class="node absolute right-[12%] bottom-[18%] locked">
+            THE REALIZATION
+        </div>
+
+        <div id="node7" class="node absolute bottom-[5%] left-1/2 -translate-x-1/2 locked">
+            THE MIRROR
+        </div>
+
+    </div>
+
+    <!-- RIGHT Panel -->
+    <div class="sidebar w-[460px] h-full flex flex-col z-30">
+
+        <div class="p-8 border-b border-[#C29F5D]/20">
+            <h2 id="sidebar-title" class="title-font text-2xl tracking-wider text-[#FDFBF7]">
+                THE FIRST MEETING
+            </h2>
+        </div>
+
+        <div id="sidebar-content" class="flex-1 overflow-y-auto p-8 text-sm leading-relaxed fade-in text-[#FDFBF7]/90 space-y-4 font-light">
+            <!-- Dynamically populated -->
+        </div>
+
+        <div class="p-6 border-t border-[#C29F5D]/20 flex gap-4">
+            <button class="copy-btn flex-1 text-center" onclick="copyContent()">
+                Copy Text
+            </button>
+            <button id="nextBtn" class="next-btn flex-1 text-center">
+                Continue
+            </button>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+const content = {
+node1: `
+<h3 class="text-xl mb-6 font-semibold text-[#FDFBF7]">
+What happens when you employ someone for the first time?
+</h3>
+
+<div class="space-y-4 text-base text-gray-300">
+    <div class="flex items-start gap-3 p-3 rounded bg-white/5 border border-white/5 hover:border-[#C29F5D]/30 transition-colors cursor-pointer" onclick="selectAnswer(this)">
+        <span class="text-[#C29F5D] font-mono">☐</span>
+        <span>You immediately give them work without explanation</span>
+    </div>
+    <div class="flex items-start gap-3 p-3 rounded bg-white/5 border border-white/5 hover:border-[#C29F5D]/30 transition-colors cursor-pointer" onclick="selectAnswer(this)">
+        <span class="text-[#C29F5D] font-mono">☐</span>
+        <span>You explain how things operate in your environment</span>
+    </div>
+    <div class="flex items-start gap-3 p-3 rounded bg-white/5 border border-white/5 hover:border-[#C29F5D]/30 transition-colors cursor-pointer" onclick="selectAnswer(this)">
+        <span class="text-[#C29F5D] font-mono">☐</span>
+        <span>You avoid discussing expectations</span>
+    </div>
+    <div class="flex items-start gap-3 p-3 rounded bg-white/5 border border-white/5 hover:border-[#C29F5D]/30 transition-colors cursor-pointer" onclick="selectAnswer(this)">
+        <span class="text-[#C29F5D] font-mono">☐</span>
+        <span>You assume they already know how you work</span>
+    </div>
+</div>
+
+<p class="mt-10 text-[#C29F5D] font-medium flex items-center gap-2">
+    Let’s see if AI behaves any differently <i class="fa-solid fa-arrow-right animate-pulse"></i>
+</p>
+`,
+
+node2: `
+<h3 class="text-xl mb-6 font-semibold text-[#FDFBF7]">
+You assumed they already knew how you work?
+</h3>
+
+<p class="text-gray-300">
+That’s interesting.
+</p>
+
+<p class="mt-5 text-gray-300">
+Because most people do the exact same thing with AI.
+</p>
+
+<p class="mt-5 text-gray-300 leading-relaxed">
+They open a brand-new system… <br>
+and immediately expect personalized results from an environment that knows absolutely nothing about them.
+</p>
+
+<p class="text-gray-300">
+    I don’t know what you chose in the introduction phase.
+</p>
+
+<p class="mt-4 text-[#C29F5D] font-semibold text-lg leading-relaxed">
+    But I am curious to know what you would do differently?
+</p>
+`,
+
+node3: `
+<h3 class="text-xl mb-6 font-semibold text-[#FDFBF7]">
+Why do people think it’s normal to skip the introduction?
+</h3>
+
+<p class="text-gray-300">
+AI already comes with knowledge.
+</p>
+
+<p class="mt-5 text-gray-300">
+Just like an employee comes with experience.
+</p>
+
+<p class="mt-5 text-gray-300">
+But every environment still has:
+</p>
+
+<ul class="mt-4 space-y-2.5 list-none pl-1 text-gray-300">
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> rules</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> standards</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> communication styles</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> expectations</li>
+</ul>
+
+<p class="mt-10 text-[#C29F5D] font-medium leading-relaxed">
+So before expecting results... shouldn’t the system first understand: who you are, how you think, how you operate? <br><br>
+What do you think?
+</p>
+`,
+
+node4: `
+<h3 class="text-xl mb-6 font-semibold text-[#FDFBF7]">
+Every environment has a DNA.
+</h3>
+
+<p class="text-gray-300">
+Some environments reward:
+</p>
+
+<ul class="mt-4 space-y-2.5 list-none pl-1 text-gray-300">
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> speed</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> precision</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> structure</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> creativity</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> discipline</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> leadership</li>
+</ul>
+
+<p class="mt-6 text-gray-300">
+AI is no different.
+</p>
+
+<p class="mt-5 text-gray-300">
+If you never define the environment… <br>
+the system defaults to someone else’s.
+</p>
+
+<p class="mt-10 text-[#C29F5D] font-medium leading-relaxed">
+And I guess you would not like your system to sound like somebody else. Or would you?
+</p>
+`,
+
+node5: `
+<h3 class="text-xl mb-6 font-semibold text-[#FDFBF7]">
+THE DIFFERENCE
+</h3>
+
+<div class="space-y-6">
+    <!-- WITHOUT AI DNA -->
+    <div class="p-4 rounded bg-red-950/20 border border-red-500/15">
+        <h4 class="text-xs uppercase tracking-widest text-red-400 font-bold mb-2">WITHOUT AI DNA</h4>
+        <p class="text-gray-400 italic font-mono text-xs">“Write me a caption.”</p>
+        <div class="mt-3 pl-3 border-l-2 border-red-500/30 text-gray-300 text-sm space-y-1">
+            <div>• Generic.</div>
+            <div>• Surface-level.</div>
+            <div>• Sounds like everybody else.</div>
+        </div>
+    </div>
+
+    <!-- WITH AI DNA -->
+    <div class="p-4 rounded bg-[#C29F5D]/5 border border-[#C29F5D]/20">
+        <h4 class="text-xs uppercase tracking-widest text-[#C29F5D] font-bold mb-2">WITH AI DNA</h4>
+        <p class="text-gold-200 italic font-mono text-xs">“Write this in my communication style. Use my brand voice. Match my emotional tone. Follow my standards. Avoid sounding motivational.”</p>
+        <div class="mt-3 pl-3 border-l-2 border-[#C29F5D]/50 text-gray-300 text-sm space-y-1">
+            <div>• Structured.</div>
+            <div>• Personalized.</div>
+            <div>• Aligned.</div>
+            <div>• Recognizable.</div>
+        </div>
+    </div>
+
+    <p class="text-gray-400 text-xs tracking-wide">
+        Same AI. <br>
+        Different environment.
+    </p>
+</div>
+
+<p class="mt-10 text-[#C29F5D] font-medium">
+Are you starting to see the difference now?
+</p>
+`,
+
+node6: `
+<h3 class="text-xl mb-6 font-semibold text-[#FDFBF7]">
+Your AI was never the problem.
+</h3>
+
+<p class="text-gray-300">
+The environment was.
+</p>
+
+<p class="mt-5 text-gray-300">
+Because intelligence without direction… <br>
+will always fall back to default behavior.
+</p>
+
+<p class="mt-5 text-gray-300">
+The moment you take time to:
+</p>
+
+<ul class="mt-4 space-y-2.5 list-none pl-1 text-gray-300">
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> build your AI DNA</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> teach it how you operate</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> define your standards</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> explain your expectations</li>
+    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#C29F5D]"></span> shape the environment around it</li>
+</ul>
+
+<p class="mt-6 text-gray-400 text-xs italic">
+    ...the outputs begin to change.
+</p>
+
+<p class="mt-10 text-[#C29F5D] font-semibold text-lg leading-relaxed">
+    Do you feel the change or are you still confused?
+</p>
+`,
+
+node7: `
+<h3 class="text-xl mb-6 font-semibold text-[#FDFBF7]">
+Most people will keep using AI casually.
+</h3>
+
+<p class="text-gray-300">
+The question is:
+</p>
+
+<p class="mt-6 text-xl leading-relaxed text-gray-200 font-semibold">
+Are you going to build an environment… <br>
+or keep operating inside someone else’s?
+</p>
+
+<p class="mt-10 text-lg font-semibold text-[#C29F5D]">
+Your choice.
+</p>
+
+<p class="mt-12 text-[#C29F5D] uppercase tracking-[0.25em] text-xs font-semibold">
+Follow Domi AI for more.
+</p>
+`
+};
+
+const flow = [
+    "node1",
+    "node2",
+    "node3",
+    "node4",
+    "node5",
+    "node6",
+    "node7"
+];
+
+let currentIndex = 0;
+
+const sidebarTitle = document.getElementById('sidebar-title');
+const sidebarContent = document.getElementById('sidebar-content');
+const nextBtn = document.getElementById('nextBtn');
+
+// Answer selection handler inside Node 1 Quiz
+function selectAnswer(element) {
+    const parent = element.parentElement;
+    parent.querySelectorAll('div').forEach(child => {
+        child.classList.remove('border-[#C29F5D]', 'bg-[#C29F5D]/10');
+        child.querySelector('span').innerText = '☐';
+    });
+    element.classList.add('border-[#C29F5D]', 'bg-[#C29F5D]/10');
+    element.querySelector('span').innerText = '☑';
+}
+
+function loadNode(nodeId) {
+    document.querySelectorAll('.node').forEach(node => {
+        node.classList.remove('active');
+    });
+
+    const activeNode = document.getElementById(nodeId);
+    if (!activeNode) return;
+
+    activeNode.classList.add('active');
+    sidebarTitle.innerText = activeNode.innerText;
+
+    sidebarContent.classList.remove('fade-in');
+    void sidebarContent.offsetWidth; // Trigger layout reflow
+    sidebarContent.classList.add('fade-in');
+
+    sidebarContent.innerHTML = content[nodeId];
+
+    // Change the flow index dynamically to support backward navigation clicks
+    currentIndex = flow.indexOf(nodeId);
+
+    // Adjust button text for final slide
+    if (currentIndex === flow.length - 1) {
+        nextBtn.innerText = "Completed";
+        nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    } else {
+        nextBtn.innerText = "Continue";
+        nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+
+    // Refresh current lines status
+    updateLines();
+}
+
+function unlockNextNode() {
+    if (currentIndex < flow.length - 1) {
+        const currentNode = document.getElementById(flow[currentIndex]);
+        if (currentNode) {
+            currentNode.classList.add('completed');
+        }
+
+        currentIndex++;
+
+        const nextNode = document.getElementById(flow[currentIndex]);
+        if (nextNode) {
+            nextNode.classList.remove('locked');
+            loadNode(flow[currentIndex]);
+        }
+    }
+}
+
+// Vector connection line rendering logic
+function updateLines() {
+    const svg = document.getElementById('connections-svg');
+    if (!svg) return;
+    const svgRect = svg.getBoundingClientRect();
+
+    const centerNode = document.querySelector('.center-node');
+    if (!centerNode) return;
+    const centerRect = centerNode.getBoundingClientRect();
+
+    const cx = (centerRect.left + centerRect.width / 2) - svgRect.left;
+    const cy = (centerRect.top + centerRect.height / 2) - svgRect.top;
+
+    flow.forEach((nodeId) => {
+        const node = document.getElementById(nodeId);
+        const path = document.getElementById(`path-${nodeId}`);
+        if (node && path) {
+            const nodeRect = node.getBoundingClientRect();
+            const nx = (nodeRect.left + nodeRect.width / 2) - svgRect.left;
+            const ny = (nodeRect.top + nodeRect.height / 2) - svgRect.top;
+
+            // Generate clean curves branching from center node
+            const midX = (cx + nx) / 2;
+            const midY = (cy + ny) / 2;
+            const ctrlX = midX + (ny - cy) * 0.08;
+            const ctrlY = midY - (nx - cx) * 0.08;
+
+            const d = `M ${cx} ${cy} Q ${ctrlX} ${ctrlY} ${nx} ${ny}`;
+            path.setAttribute('d', d);
+
+            // Connect states to vector styling
+            if (node.classList.contains('active')) {
+                path.setAttribute('stroke', '#C29F5D');
+                path.setAttribute('stroke-width', '2.5');
+                path.setAttribute('opacity', '0.85');
+                path.classList.add('charging-path');
+            } else if (node.classList.contains('completed')) {
+                path.setAttribute('stroke', '#C29F5D');
+                path.setAttribute('stroke-width', '1.5');
+                path.setAttribute('opacity', '0.5');
+                path.classList.remove('charging-path');
+            } else if (node.classList.contains('locked')) {
+                path.setAttribute('stroke', '#C29F5D');
+                path.setAttribute('stroke-width', '1');
+                path.setAttribute('opacity', '0.08');
+                path.classList.remove('charging-path');
+            } else {
+                path.setAttribute('stroke', '#C29F5D');
+                path.setAttribute('stroke-width', '1.5');
+                path.setAttribute('opacity', '0.3');
+                path.classList.remove('charging-path');
+            }
+        }
+    });
+}
+
+// Clipboarding supporting iframe system context fallbacks
+function copyContent() {
+    const text = sidebarContent.innerText;
+    const textarea = document.createElement('textarea');
+    textarea.value = text.trim();
+    document.body.appendChild(textarea);
+    textarea.select();
+
+    try {
+        const successful = document.execCommand('copy');
+        const copyBtn = document.querySelector('.copy-btn');
+        if (successful) {
+            const originalText = copyBtn.innerText;
+            copyBtn.innerText = "Copied!";
+            copyBtn.style.background = "#5FAD56";
+            setTimeout(() => {
+                copyBtn.innerText = originalText;
+                copyBtn.style.background = "#C29F5D";
+            }, 2000);
+        }
+    } catch (err) {
+        console.error("Iframe Clipboard extraction failed: ", err);
+    }
+    document.body.removeChild(textarea);
+}
+
+// Programmatic dynamic binding initialization
+document.addEventListener('DOMContentLoaded', () => {
+    // Bind "Continue" Button Click
+    if (nextBtn) {
+        nextBtn.addEventListener('click', unlockNextNode);
+    }
+
+    // Bind each Node interactive click behaviors
+    document.querySelectorAll('.node').forEach(node => {
+        node.addEventListener('click', () => {
+            if (node.classList.contains('locked')) {
+                return;
+            }
+            loadNode(node.id);
+        });
+    });
+
+    // Execute Initial State Drawing and Alignment
+    loadNode('node1');
+    setTimeout(updateLines, 150);
+});
+
+// Rescale paths fluidly on desktop workspace size shifts
+window.addEventListener('resize', updateLines);
+</script>
+
+</body>
+</html>
